@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Typer — a minimal space to practice or type at your own pace." />
+    <title>typer</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell" id="app" data-theme="light">
+      <header class="topbar" aria-label="Settings">
+        <div class="topbar-left">
+          <div class="mode-switch" role="group" aria-label="Session mode">
+            <button class="mode-button is-active" type="button" data-mode="training" aria-pressed="true">training</button>
+            <button class="mode-button" type="button" data-mode="chill" aria-pressed="false">chill</button>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="settings-button" id="settings-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="settings-panel">settings</button>
+          <button class="theme-button" type="button" aria-label="Switch to dark theme" title="Change theme">
+            <span class="theme-label">light</span>
+          </button>
+        </div>
+        <section class="settings-panel" id="settings-panel" aria-label="Display settings" hidden>
+          <p class="settings-title">display</p>
+          <label><input id="setting-word-count" type="checkbox" checked /> word count</label>
+          <label><input id="setting-timer" type="checkbox" checked /> timer</label>
+          <label><input id="setting-mistakes" type="checkbox" checked /> highlight mistakes</label>
+          <p class="settings-title">training</p>
+          <label class="duration-setting">training time
+            <select id="setting-duration" aria-label="Training session length">
+              <option value="15">15 seconds</option>
+              <option value="30">30 seconds</option>
+              <option value="60" selected>60 seconds</option>
+              <option value="120">120 seconds</option>
+            </select>
+          </label>
+        </section>
+      </header>
+
+      <section class="practice" aria-label="Typing area">
+        <div class="practice-head">
+          <span class="word-count" id="word-count">20 words</span>
+          <span class="timer" id="timer" aria-live="off">01:00</span>
+          <span class="chill-label" id="chill-label" hidden>no timer</span>
+        </div>
+        <div class="typing-box" id="typing-box" role="textbox" aria-label="Type the displayed words" aria-multiline="false" tabindex="0">
+          <div class="words" id="words"></div>
+        </div>
+        <div class="practice-foot">
+          <span><kbd>esc</kbd> restart</span>
+        </div>
+        <textarea class="keyboard-capture" id="keyboard-capture" aria-label="Typing input" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text"></textarea>
+
+        <section class="result-panel" id="result-panel" aria-live="polite" hidden>
+          <p class="result-eyebrow" id="result-eyebrow">session complete</p>
+          <div class="stats" id="stats">
+            <div class="stat"><strong id="stat-wpm">0</strong><span>words / min</span></div>
+            <div class="stat"><strong id="stat-accuracy">100%</strong><span>accuracy</span></div>
+            <div class="stat"><strong id="stat-errors">0</strong><span>mistakes</span></div>
+          </div>
+          <div class="result-actions">
+            <button class="text-button" id="restart-button" type="button">restart</button>
+          </div>
+        </section>
+      </section>
+
+      <footer class="footer">
+        <a class="coffee-link" id="coffee-link" href="#" hidden>buy me a coffee <span aria-hidden="true">↗</span></a>
+      </footer>
+    </main>
+  </body>
+</html>
