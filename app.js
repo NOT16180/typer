@@ -1,22 +1,45 @@
-const WORDS = `about above across act after again against age ago air all almost alone along already also always among amount an and animal answer any area arm around art as ask at away back bad bank base be beach bear beat become bed before begin behind believe best better between big bird black blood blue body book both box boy bring build but buy by call calm came can care carry case cat cause change check child city class clean clear close cold come common complete cook cool could country course cover cut dark day decide deep develop did differ do dog done door down draw dream drink drive during each earth easy eat education effect effort end enough enter even ever every example eye face fact fall family far fast father fear feel few field find fire first fish five follow food foot for form found four free friend from full game gave get girl give glass go good great green ground group grow guess guy hair half hand happen happy hard has have he head hear heart heat help her here high him his history hold home hope horse hot hour house how hundred I idea if important in include into is it job join just keep kind king know land language large last late learn leave left less let life light like line list little live long look love low machine made main make man many map mark may me mean measure meet member mind minute miss moment money month moon more morning most mother mountain move much music must my name near need never new next night no north not note number object of off often oil old on once one only open or order other our out over own page paper part pass past people perfect person picture place plan play point power problem program public put question quick quite rain reach read ready real record red remember report rest return right room round run said same saw say school sea second see seem send sense sentence serve set seven several she ship short should show side simple since six small so some something sometimes soon sound south space speak special spend spring stand start state still story street strong student study such summer sure system table take talk tell ten than that the their them then there these they thing think this those thought three through time to together too took town travel tree true try turn two under understand until up upon us use usually value vary very view voice wait walk want warm was watch water way we well went were west what when where which while white who whole why will wind with within without work world would write year yes yet you young`.split(/\s+/);
+const WORDS = `about above across act after again against age ago air all almost alone along already also always among amount an and animal answer any area arm around art as ask at away back bad bank base be beach bear beat become bed before begin behind believe best better between big bird black blood blue body book both box boy bring build but buy by call calm came can care carry case cat cause change check child city class clean clear close cold come common complete cook cool could country course cover cut dark day decide deep develop did differ do dog done door down draw dream drink drive during each earth easy eat education effect effort end enough enter even ever every example eye face fact fall family far fast father fear feel few field find fire first fish five follow food foot for form found four free friend from full game gave get girl give glass go good great green ground group grow guess guy hair half hand happen happy hard has have he head hear heart heat help her here high him his history hold home hope horse hot hour house how hundred i idea if important in include into is it job join just keep kind king know land language large last late learn leave left less let life light like line list little live long look love low machine made main make man many map mark may me mean measure meet member mind minute miss moment money month moon more morning most mother mountain move much music must my name near need never new next night no north not note number object of off often oil old on once one only open or order other our out over own page paper part pass past people perfect person picture place plan play point power problem program public put question quick quite rain reach read ready real record red remember report rest return right room round run said same saw say school sea second see seem send sense sentence serve set seven several she ship short should show side simple since six small so some something sometimes soon sound south space speak special spend spring stand start state still story street strong student study such summer sure system table take talk tell ten than that the their them then there these they thing think this those thought three through time to together too took town travel tree true try turn two under understand until up upon us use usually value vary very view voice wait walk want warm was watch water way we well went were west what when where which while white who whole why will wind with within without work world would write year yes yet you young`.split(/\s+/);
 
-const app = document.querySelector('#app');
+const root = document.documentElement;
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const wordsNode = document.querySelector('#words');
 const box = document.querySelector('#typing-box');
 const capture = document.querySelector('#keyboard-capture');
+const practiceHead = document.querySelector('#practice-head');
+const practiceFoot = document.querySelector('#practice-foot');
 const timerNode = document.querySelector('#timer');
+const chillLabel = document.querySelector('#chill-label');
 const wordCountNode = document.querySelector('#word-count');
 const resultPanel = document.querySelector('#result-panel');
+const resultEyebrow = document.querySelector('#result-eyebrow');
+const statWpm = document.querySelector('#stat-wpm');
+const statAccuracy = document.querySelector('#stat-accuracy');
+const statErrors = document.querySelector('#stat-errors');
+const restartButton = document.querySelector('#restart-button');
+const footRestartButton = document.querySelector('#foot-restart');
+const modeButtons = document.querySelectorAll('.mode-button');
 const themeButton = document.querySelector('.theme-button');
 const themeLabel = document.querySelector('.theme-label');
 const settingsButton = document.querySelector('#settings-button');
 const settingsPanel = document.querySelector('#settings-panel');
+const settingWordCount = document.querySelector('#setting-word-count');
+const settingTimer = document.querySelector('#setting-timer');
+const settingMistakes = document.querySelector('#setting-mistakes');
+const settingDuration = document.querySelector('#setting-duration');
 const coffeeLink = document.querySelector('#coffee-link');
+
 const TRAINING_DURATIONS = [15, 30, 60, 120];
 const WORDS_PER_ROUND = 20;
+const SETTINGS_KEY = 'typer-display-settings';
+const THEME_KEY = 'typer-theme';
 
 let mode = 'training';
 let deck = [];
+let deckText = '';
+let letterNodes = [];
+let wordNodes = [];
+let wordRanges = [];
+let activeWordIndex = -1;
 let cursor = 0;
 let typed = [];
 let secondsLeft = 60;
@@ -24,20 +47,48 @@ let ticker = null;
 let startedAt = null;
 let deadlineAt = null;
 let sessionDuration = 60;
+let isComposing = false;
 let stats = { correct: 0, mistakes: 0, typed: 0 };
+
 const displayOptions = { wordCount: true, timer: true, mistakes: true, duration: 60 };
 
 try {
-  Object.assign(displayOptions, JSON.parse(localStorage.getItem('typer-display-settings') || '{}'));
+  const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+  if (raw && typeof raw === 'object') {
+    if (typeof raw.wordCount === 'boolean') displayOptions.wordCount = raw.wordCount;
+    if (typeof raw.timer === 'boolean') displayOptions.timer = raw.timer;
+    if (typeof raw.mistakes === 'boolean') displayOptions.mistakes = raw.mistakes;
+    const parsedDuration = Number(raw.duration);
+    if (TRAINING_DURATIONS.includes(parsedDuration)) displayOptions.duration = parsedDuration;
+  }
 } catch {
   // Use defaults when local storage is unavailable or malformed.
 }
-delete displayOptions.endless;
-displayOptions.wordCount = typeof displayOptions.wordCount === 'boolean' ? displayOptions.wordCount : true;
-displayOptions.timer = typeof displayOptions.timer === 'boolean' ? displayOptions.timer : true;
-displayOptions.mistakes = typeof displayOptions.mistakes === 'boolean' ? displayOptions.mistakes : true;
-displayOptions.duration = Number(displayOptions.duration);
-if (!TRAINING_DURATIONS.includes(displayOptions.duration)) displayOptions.duration = 60;
+
+function getInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Fall back to system preference when local storage is unavailable.
+  }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(theme, persist = false) {
+  const dark = theme === 'dark';
+  root.dataset.theme = dark ? 'dark' : 'light';
+  themeLabel.textContent = dark ? 'dark' : 'light';
+  themeButton.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} theme`);
+  if (themeColorMeta) themeColorMeta.content = dark ? '#212121' : '#ffffff';
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
+    } catch {
+      // Theme still applies for this session without local storage.
+    }
+  }
+}
 
 // The Ko-fi link stays subtle in the footer.
 const COFFEE_URL = 'https://ko-fi.com/not1618033';
@@ -55,45 +106,82 @@ function makeDeck() {
   return shuffled.slice(0, WORDS_PER_ROUND);
 }
 
-function renderWords() {
-  const text = deck.join(' ');
-  wordsNode.replaceChildren();
-  let wordIndex = 0;
+function countCompletedWords() {
+  let completed = 0;
+  for (const range of wordRanges) {
+    if (cursor >= range.end) completed++;
+    else break;
+  }
+  return completed;
+}
+
+function updateWordCount() {
+  const remaining = Math.max(0, WORDS_PER_ROUND - countCompletedWords());
+  wordCountNode.textContent = `${remaining} ${remaining === 1 ? 'word' : 'words'}`;
+}
+
+function findWordIndexAt(pos) {
+  for (let i = 0; i < wordRanges.length; i++) {
+    if (pos >= wordRanges[i].start && pos < wordRanges[i].end) return i;
+  }
+  return -1;
+}
+
+function updateActiveWord() {
+  const nextIndex = findWordIndexAt(cursor);
+  if (nextIndex === activeWordIndex) return;
+  if (activeWordIndex >= 0 && wordNodes[activeWordIndex]) {
+    wordNodes[activeWordIndex].classList.remove('current-word');
+  }
+  if (nextIndex >= 0 && wordNodes[nextIndex]) {
+    wordNodes[nextIndex].classList.add('current-word');
+  }
+  activeWordIndex = nextIndex;
+}
+
+function buildDeckDom() {
+  deckText = deck.join(' ');
+  letterNodes = [];
+  wordNodes = [];
+  wordRanges = [];
+  activeWordIndex = -1;
+
+  const fragment = document.createDocumentFragment();
   let offset = 0;
-  for (const word of deck) {
+
+  for (let w = 0; w < deck.length; w++) {
+    const word = deck[w];
     const wordSpan = document.createElement('span');
-    wordSpan.className = `word${cursor >= offset && cursor < offset + word.length ? ' current-word' : ''}`;
+    wordSpan.className = 'word';
+    const start = offset;
+
     for (let i = 0; i < word.length; i++) {
-      const position = offset + i;
       const char = document.createElement('span');
       char.className = 'letter';
       char.textContent = word[i];
-      if (position < cursor) {
-        char.classList.add(typed[position] === text[position] ? 'correct' : 'incorrect');
-      } else if (position === cursor && cursor < text.length) {
-        char.classList.add('current');
-      }
       wordSpan.append(char);
+      letterNodes.push(char);
+      offset++;
     }
-    wordsNode.append(wordSpan);
-    wordIndex++;
-    offset += word.length;
-    if (wordIndex < deck.length) {
+
+    wordRanges.push({ start, end: offset });
+    wordNodes.push(wordSpan);
+    fragment.append(wordSpan);
+
+    if (w < deck.length - 1) {
       const gap = document.createElement('span');
-      gap.className = 'letter';
+      gap.className = 'letter space';
       gap.textContent = ' ';
-      if (offset < cursor) gap.classList.add(typed[offset] === ' ' ? 'correct' : 'incorrect');
-      else if (offset === cursor) gap.classList.add('current');
-      wordsNode.append(gap);
+      fragment.append(gap);
+      letterNodes.push(gap);
       offset++;
     }
   }
-  wordCountNode.textContent = `${Math.max(0, WORDS_PER_ROUND - countCompletedWords())} words`;
-}
 
-function countCompletedWords() {
-  const text = deck.join(' ');
-  return text.slice(0, cursor).trim().split(/\s+/).filter(Boolean).length;
+  wordsNode.replaceChildren(fragment);
+  if (letterNodes[0]) letterNodes[0].classList.add('current');
+  updateActiveWord();
+  updateWordCount();
 }
 
 function formatTime(seconds) {
@@ -105,33 +193,47 @@ function updateTimer() {
 }
 
 function applyDisplayOptions() {
-  document.querySelector('#setting-word-count').checked = displayOptions.wordCount;
-  document.querySelector('#setting-timer').checked = displayOptions.timer;
-  document.querySelector('#setting-mistakes').checked = displayOptions.mistakes;
-  document.querySelector('#setting-duration').value = String(displayOptions.duration);
+  settingWordCount.checked = displayOptions.wordCount;
+  settingTimer.checked = displayOptions.timer;
+  settingMistakes.checked = displayOptions.mistakes;
+  settingDuration.value = String(displayOptions.duration);
   wordCountNode.hidden = !displayOptions.wordCount;
   timerNode.hidden = mode !== 'training' || !displayOptions.timer;
-  app.dataset.highlightMistakes = String(displayOptions.mistakes);
+  root.dataset.highlightMistakes = String(displayOptions.mistakes);
 }
 
 function saveDisplayOptions() {
   try {
-    localStorage.setItem('typer-display-settings', JSON.stringify(displayOptions));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(displayOptions));
   } catch {
     // Display options still work for this session without local storage.
   }
   applyDisplayOptions();
 }
 
+function focusCapture() {
+  if (!capture.disabled) {
+    capture.focus({ preventScroll: true });
+  }
+}
+
+function closeSettings(refocus = false) {
+  if (settingsPanel.hidden) return;
+  settingsPanel.hidden = true;
+  settingsButton.setAttribute('aria-expanded', 'false');
+  if (refocus) focusCapture();
+}
+
 function startTimer() {
   if (ticker || mode !== 'training') return;
-  startedAt = Date.now();
+  startedAt = performance.now();
   deadlineAt = startedAt + sessionDuration * 1000;
   ticker = window.setInterval(() => {
-    secondsLeft = Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000));
+    const remainingMs = deadlineAt - performance.now();
+    secondsLeft = Math.max(0, Math.ceil(remainingMs / 1000));
     updateTimer();
-    if (Date.now() >= deadlineAt) finishSession();
-  }, 250);
+    if (remainingMs <= 0) finishSession();
+  }, 200);
 }
 
 function resetSession() {
@@ -140,96 +242,136 @@ function resetSession() {
   deck = makeDeck();
   cursor = 0;
   typed = [];
+  isComposing = false;
   sessionDuration = displayOptions.duration;
   secondsLeft = sessionDuration;
   startedAt = null;
   deadlineAt = null;
   stats = { correct: 0, mistakes: 0, typed: 0 };
   resultPanel.hidden = true;
+  practiceHead.hidden = false;
   box.hidden = false;
-  document.querySelector('.practice-foot').hidden = false;
-  document.querySelector('#stats').hidden = false;
-  document.querySelector('#result-eyebrow').textContent = 'session complete';
+  practiceFoot.hidden = false;
   capture.disabled = false;
+  capture.value = '';
   updateTimer();
-  renderWords();
-  capture.focus({ preventScroll: true });
+  buildDeckDom();
+  focusCapture();
 }
 
 function finishSession() {
   window.clearInterval(ticker);
   ticker = null;
+  if (mode === 'training') {
+    secondsLeft = 0;
+    updateTimer();
+  }
   capture.disabled = true;
+  capture.value = '';
   capture.blur();
-  resultPanel.hidden = false;
+  practiceHead.hidden = true;
   box.hidden = true;
-  document.querySelector('.practice-foot').hidden = true;
-  const elapsed = Math.max(1, Math.min(sessionDuration, (Date.now() - (startedAt ?? Date.now())) / 1000));
+  practiceFoot.hidden = true;
+  resultPanel.hidden = false;
+
+  const elapsed = Math.max(1, Math.min(sessionDuration, (performance.now() - (startedAt ?? performance.now())) / 1000));
   const wpm = Math.round((stats.correct / 5) / (elapsed / 60));
   const accuracy = stats.typed ? Math.round((stats.correct / stats.typed) * 100) : 100;
-  document.querySelector('#stat-wpm').textContent = String(wpm);
-  document.querySelector('#stat-accuracy').textContent = `${accuracy}%`;
-  document.querySelector('#stat-errors').textContent = String(stats.mistakes);
-  document.querySelector('#result-eyebrow').textContent = `${sessionDuration} seconds`;
-  document.querySelector('#stats').hidden = false;
-  document.querySelector('#restart-button').textContent = 'restart';
-}
-
-function advanceDeck() {
-  if (cursor >= deck.join(' ').length) {
-    deck = makeDeck();
-    cursor = 0;
-    typed = [];
-    renderWords();
-  } else {
-    renderWords();
-  }
+  statWpm.textContent = String(wpm);
+  statAccuracy.textContent = `${accuracy}%`;
+  statErrors.textContent = String(stats.mistakes);
+  resultEyebrow.textContent = `${sessionDuration} seconds`;
+  restartButton.focus({ preventScroll: true });
 }
 
 function typeCharacter(character) {
   if (capture.disabled) return;
-  if (mode === 'training' && ticker && Date.now() >= deadlineAt) {
+  if (mode === 'training' && ticker && performance.now() >= deadlineAt) {
     finishSession();
     return;
   }
-  const target = deck.join(' ');
-  if (cursor >= target.length) return;
+  if (cursor >= deckText.length) return;
   if (mode === 'training' && !ticker) startTimer();
-  const expected = target[cursor];
+
+  const expected = deckText[cursor];
+  const currentNode = letterNodes[cursor];
   typed[cursor] = character;
   stats.typed++;
-  if (character === expected) stats.correct++;
-  else stats.mistakes++;
+
+  if (character === expected) {
+    stats.correct++;
+    currentNode.classList.add('correct');
+  } else {
+    stats.mistakes++;
+    currentNode.classList.add('incorrect');
+  }
+  currentNode.classList.remove('current');
   cursor++;
-  advanceDeck();
+
+  if (cursor >= deckText.length) {
+    deck = makeDeck();
+    cursor = 0;
+    typed = [];
+    buildDeckDom();
+  } else {
+    letterNodes[cursor].classList.add('current');
+    updateActiveWord();
+    updateWordCount();
+  }
 }
 
-document.querySelectorAll('.mode-button').forEach((button) => {
+function handleBackspace() {
+  if (capture.disabled) return;
+  if (mode === 'training' && ticker && performance.now() >= deadlineAt) {
+    finishSession();
+    return;
+  }
+  if (cursor <= 0) return;
+
+  if (letterNodes[cursor]) letterNodes[cursor].classList.remove('current');
+  cursor--;
+  const expected = deckText[cursor];
+  if (typed[cursor] === expected) stats.correct--;
+  else stats.mistakes--;
+  stats.typed--;
+  delete typed[cursor];
+
+  const node = letterNodes[cursor];
+  node.classList.remove('correct', 'incorrect');
+  node.classList.add('current');
+  updateActiveWord();
+  updateWordCount();
+}
+
+modeButtons.forEach((button) => {
   button.addEventListener('click', () => {
+    if (button.dataset.mode === mode) {
+      focusCapture();
+      return;
+    }
     mode = button.dataset.mode;
-    document.querySelectorAll('.mode-button').forEach((item) => {
+    modeButtons.forEach((item) => {
       const active = item === button;
       item.classList.toggle('is-active', active);
       item.setAttribute('aria-pressed', String(active));
     });
-    const training = mode === 'training';
-    document.querySelector('#chill-label').hidden = training;
+    chillLabel.hidden = mode === 'training';
     applyDisplayOptions();
     resetSession();
   });
 });
 
-themeButton.addEventListener('click', () => {
-  const dark = app.dataset.theme !== 'dark';
-  app.dataset.theme = dark ? 'dark' : 'light';
-  themeLabel.textContent = dark ? 'dark' : 'light';
-  themeButton.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} theme`);
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#212121' : '#ffffff';
+themeButton.addEventListener('click', (event) => {
+  const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(nextTheme, true);
+  if (event.detail > 0) focusCapture();
 });
 
 settingsButton.addEventListener('click', () => {
-  settingsPanel.hidden = !settingsPanel.hidden;
-  settingsButton.setAttribute('aria-expanded', String(!settingsPanel.hidden));
+  const opening = settingsPanel.hidden;
+  settingsPanel.hidden = !opening;
+  settingsButton.setAttribute('aria-expanded', String(opening));
+  if (!opening) focusCapture();
 });
 
 settingsPanel.addEventListener('change', (event) => {
@@ -239,7 +381,7 @@ settingsPanel.addEventListener('change', (event) => {
   if (option === 'mistakes') displayOptions.mistakes = event.target.checked;
   if (option === 'duration') {
     displayOptions.duration = Number(event.target.value);
-    if (!ticker && mode === 'training') {
+    if (!ticker && resultPanel.hidden && mode === 'training') {
       secondsLeft = displayOptions.duration;
       sessionDuration = displayOptions.duration;
       updateTimer();
@@ -248,44 +390,76 @@ settingsPanel.addEventListener('change', (event) => {
   saveDisplayOptions();
 });
 
-document.addEventListener('pointerdown', (event) => {
-  if (!settingsPanel.contains(event.target) && !settingsButton.contains(event.target)) {
-    settingsPanel.hidden = true;
-    settingsButton.setAttribute('aria-expanded', 'false');
+settingsPanel.addEventListener('focusout', (event) => {
+  const next = event.relatedTarget;
+  if (next && !settingsPanel.contains(next) && next !== settingsButton) {
+    closeSettings(false);
   }
 });
 
-box.addEventListener('click', () => capture.focus({ preventScroll: true }));
-box.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') resetSession();
+document.addEventListener('pointerdown', (event) => {
+  const target = event.target;
+  if (!settingsPanel.hidden && !settingsPanel.contains(target) && !settingsButton.contains(target)) {
+    const clickedInteractive = target.closest('button, a, input, select, label');
+    closeSettings(!clickedInteractive);
+  }
 });
-capture.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') { event.preventDefault(); resetSession(); return; }
-  if (mode === 'training' && ticker && Date.now() >= deadlineAt) {
-    finishSession();
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  if (!settingsPanel.hidden) {
+    closeSettings(true);
     return;
   }
+  resetSession();
+});
+
+box.addEventListener('click', () => focusCapture());
+capture.addEventListener('focus', () => box.classList.add('is-focused'));
+capture.addEventListener('blur', () => box.classList.remove('is-focused'));
+
+capture.addEventListener('paste', (event) => event.preventDefault());
+capture.addEventListener('compositionstart', () => { isComposing = true; });
+capture.addEventListener('compositionend', () => {
+  isComposing = false;
+  const value = capture.value;
+  capture.value = '';
+  for (const ch of value) {
+    if (ch !== '\n' && ch !== '\r') typeCharacter(ch);
+  }
+});
+
+capture.addEventListener('keydown', (event) => {
   if (event.key === 'Backspace') {
     event.preventDefault();
-    if (cursor > 0) {
-      const position = cursor - 1;
-      const expected = deck.join(' ')[position];
-      if (typed[position] === expected) stats.correct--;
-      else stats.mistakes--;
-      stats.typed--;
-      delete typed[position];
-      cursor--;
-      renderWords();
-    }
+    handleBackspace();
     return;
   }
-  if (event.key === 'Delete') { event.preventDefault(); return; }
-  if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+  if (event.key === 'Delete' || event.key === 'Enter') {
     event.preventDefault();
-    typeCharacter(event.key === ' ' ? ' ' : event.key);
   }
 });
-document.querySelector('#restart-button').addEventListener('click', resetSession);
 
+capture.addEventListener('beforeinput', (event) => {
+  if (event.inputType === 'deleteContentBackward') {
+    event.preventDefault();
+    handleBackspace();
+  }
+});
+
+capture.addEventListener('input', () => {
+  if (isComposing) return;
+  const value = capture.value;
+  capture.value = '';
+  for (const ch of value) {
+    if (ch !== '\n' && ch !== '\r') typeCharacter(ch);
+  }
+});
+
+restartButton.addEventListener('click', resetSession);
+footRestartButton.addEventListener('click', resetSession);
+
+applyTheme(getInitialTheme(), false);
 applyDisplayOptions();
 resetSession();

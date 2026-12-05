@@ -1,17 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="Typer — a minimal space to practice or type at your own pace." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23212121'/%3E%3Crect x='9' y='7' width='14' height='18' fill='%23ffffff'/%3E%3C/svg%3E" />
     <title>typer</title>
     <link rel="stylesheet" href="./style.css" />
-    <script src="./app.js" defer></script>
+    <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <main class="app-shell" id="app" data-theme="light">
-      <header class="topbar" aria-label="Settings">
+    <div class="app-shell" id="app">
+      <header class="topbar" aria-label="Controls">
+        <h1 class="sr-only">Typer</h1>
         <div class="topbar-left">
           <div class="mode-switch" role="group" aria-label="Session mode">
             <button class="mode-button is-active" type="button" data-mode="training" aria-pressed="true">training</button>
@@ -19,7 +21,7 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <button class="settings-button" id="settings-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="settings-panel">settings</button>
+          <button class="settings-button" id="settings-button" type="button" aria-expanded="false" aria-controls="settings-panel">settings</button>
           <button class="theme-button" type="button" aria-label="Switch to dark theme" title="Change theme">
             <span class="theme-label">light</span>
           </button>
@@ -30,8 +32,8 @@
           <label><input id="setting-timer" type="checkbox" checked /> timer</label>
           <label><input id="setting-mistakes" type="checkbox" checked /> highlight mistakes</label>
           <p class="settings-title">training</p>
-          <label class="duration-setting">training time
-            <select id="setting-duration" aria-label="Training session length">
+          <label class="duration-setting"><span>training time</span>
+            <select id="setting-duration">
               <option value="15">15 seconds</option>
               <option value="30">30 seconds</option>
               <option value="60" selected>60 seconds</option>
@@ -41,19 +43,28 @@
         </section>
       </header>
 
-      <section class="practice" aria-label="Typing area">
-        <div class="practice-head">
+      <main class="practice" aria-label="Typing area">
+        <div class="practice-head" id="practice-head">
           <span class="word-count" id="word-count">20 words</span>
           <span class="timer" id="timer" aria-live="off">01:00</span>
           <span class="chill-label" id="chill-label" hidden>no timer</span>
         </div>
-        <div class="typing-box" id="typing-box" role="textbox" aria-label="Type the displayed words" aria-multiline="false" tabindex="0">
-          <div class="words" id="words"></div>
+        <div class="typing-box" id="typing-box">
+          <div class="words" id="words" aria-hidden="true"></div>
+          <textarea
+            class="keyboard-capture"
+            id="keyboard-capture"
+            aria-label="Type the displayed words"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            inputmode="text"
+          ></textarea>
         </div>
-        <div class="practice-foot">
-          <span><kbd>esc</kbd> restart</span>
+        <div class="practice-foot" id="practice-foot">
+          <button class="foot-restart" id="foot-restart" type="button"><kbd>esc</kbd> restart</button>
         </div>
-        <textarea class="keyboard-capture" id="keyboard-capture" aria-label="Typing input" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text"></textarea>
 
         <section class="result-panel" id="result-panel" aria-live="polite" hidden>
           <p class="result-eyebrow" id="result-eyebrow">session complete</p>
@@ -66,11 +77,11 @@
             <button class="text-button" id="restart-button" type="button">restart</button>
           </div>
         </section>
-      </section>
+      </main>
 
       <footer class="footer">
-        <a class="coffee-link" id="coffee-link" href="#" hidden>buy me a coffee <span aria-hidden="true">↗</span></a>
+        <a class="coffee-link" id="coffee-link" href="#" target="_blank" rel="noopener noreferrer" hidden>buy me a coffee <span aria-hidden="true">↗</span></a>
       </footer>
-    </main>
+    </div>
   </body>
 </html>
