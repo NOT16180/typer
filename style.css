@@ -150,8 +150,7 @@ button { color: inherit; font: inherit; }
 .word { white-space: nowrap; }
 .letter.correct { color: var(--ink); }
 .letter.incorrect { color: var(--error); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.letter.current { position: relative; }
-.letter.current::before { content: ""; position: absolute; top: .18em; bottom: .1em; left: -.045em; width: 1px; background: var(--ink); animation: blink 1s steps(2, start) infinite; }
+.letter.current { color: var(--page); background: var(--ink); }
 .app-shell[data-highlight-mistakes="false"] .letter.incorrect { color: var(--muted); text-decoration: none; }
 .word.current-word { border-bottom: 1px solid var(--line); }
 .practice-foot { padding: 12px 2px 0; gap: 16px; }
@@ -188,8 +187,6 @@ kbd { border: 1px solid var(--line); padding: 1px 5px; color: var(--ink); font: 
 .result-actions { justify-content: center; gap: 18px; }
 .text-button { padding: 10px 4px; color: var(--muted); }
 .text-button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-
-@keyframes blink { to { visibility: hidden; } }
 
 @media (max-width: 560px) {
   .app-shell { padding: 16px 16px 14px; }
