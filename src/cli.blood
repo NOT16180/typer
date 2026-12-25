@@ -1,0 +1,150 @@
+namespace typer
+
+priv fn push_two_digits(mut out: std.bytes.Bytes, v: u64) {
+    if v < 10 { out.push_byte('0') }
+    out.push_u64(v)
+}
+
+priv fn render_cli(s: TyperState) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(1024)
+    out.push_str("\x1b[?25l\x1b[2J\x1b[H")
+
+    // Top bar
+    out.push_str("\x1b[1mtyper\x1b[0m  ")
+    if s.mode == MODE_TRAINING {
+        out.push_str("\x1b[4mtraining\x1b[0m  \x1b[2mchill\x1b[0m")
+    } else {
+        out.push_str("\x1b[2mtraining\x1b[0m  \x1b[4mchill\x1b[0m")
+    }
+    out.push_str("    \x1b[2mTab: mode  |  Esc: restart  |  Ctrl-C: quit\x1b[0m\r\n\r\n")
+
+    if s.finished != 0 {
+        out.push_str("  \x1b[2m")
+        out.push_u64(s.session_duration.to_u64())
+        out.push_str(" seconds\x1b[0m\r\n\r\n")
+        out.push_str("  \x1b[1m")
+        out.push_u64(s.wpm().to_u64())
+        out.push_str("\x1b[0m words/min   \x1b[1m")
+        out.push_u64(s.accuracy().to_u64())
+        out.push_str("%\x1b[0m accuracy   \x1b[1m")
+        out.push_u64(s.mistakes.to_u64())
+        out.push_str("\x1b[0m mistakes\r\n\r\n")
+        out.push_str("  \x1b[2mPress Enter or Esc to restart, Ctrl-C to quit.\x1b[0m\r\n")
+        return out
+    }
+
+    // Practice head: remaining words + timer / no timer
+    let rem = s.remaining_words()
+    out.push_str("  \x1b[2m")
+    out.push_u64(rem.to_u64())
+    out.push_str(if rem == 1 { " word" } else { " words" })
+    out.push_str("    ")
+    if s.mode == MODE_TRAINING {
+        out.push_str("\x1b[0m")
+        let secs = s.seconds_left.to_u64()
+        push_two_digits(mut out, secs / 60)
+        out.push_byte(':')
+        push_two_digits(mut out, secs % 60)
+    } else {
+        out.push_str("no timer\x1b[0m")
+    }
+    out.push_str("\r\n\r\n  ")
+
+    // Words with block cursor & mistake highlighting (wrap roughly at 54 cols)
+    let col: u64 = 0
+    let pos = s.cursor.to_u64()
+    for i in 0..s.deck_len.to_u64() {
+        let ch = s.deck_bytes[i]
+        if ch == ' ' && col >= 50 {
+            out.push_str("\r\n  ")
+            col = 0
+            continue
+        }
+        let st = s.letter_states[i]
+        if i == pos {
+            out.push_str("\x1b[41;97m")
+            out.push_byte(ch)
+            out.push_str("\x1b[0m")
+        } else if st == LETTER_CORRECT {
+            out.push_byte(ch)
+        } else if st == LETTER_INCORRECT {
+            out.push_str("\x1b[31;4m")
+            out.push_byte(if ch == ' ' { '_' } else { ch })
+            out.push_str("\x1b[0m")
+        } else {
+            out.push_str("\x1b[2m")
+            out.push_byte(ch)
+            out.push_str("\x1b[0m")
+        }
+        col += 1
+    }
+
+    out.push_str("\r\n\r\n  \x1b[2m[esc] restart\x1b[0m\r\n")
+    out
+}
+
+priv fn run_cli() needs { std.sys.Stdio, std.sys.Tty, std.sys.Clock } fails { std.sys.IoError } {
+    let stdin = std.os.from_raw(0)
+    defer { let _ = std.os.into_raw(move stdin) }
+
+    let saved = std.sys.Tty.raw_mode(stdin)?
+    defer {
+        let _ = try std.sys.Stdio.write_out("\x1b[?25h\x1b[0m\r\n")
+        let _ = try std.sys.Tty.restore(stdin, saved)
+    }
+
+    let state = TyperState.empty()
+    state.init(std.sys.Clock.now(), 1, 1, 1, 60)
+
+    let input = std.bytes.Bytes.with_capacity(8)
+    loop {
+        let now_ms = std.sys.Clock.now() / 1_000_000
+        let _ = state.tick(now_ms)
+        std.sys.Stdio.write_out(render_cli(state))?
+
+        input.clear()
+        let n = std.sys.Stdio.read_in_max(mut input, 1)?
+        if n == 0 { break }
+
+        let b = input.byte(0)
+        let key_ms = std.sys.Clock.now() / 1_000_000
+
+        if b == 3 || b == 4 { break }
+        if b == 27 {
+            state.reset()
+            continue
+        }
+        if b == '\t' {
+            let next = if state.mode == MODE_TRAINING { MODE_CHILL } else { MODE_TRAINING }
+            let _ = state.set_mode(next)
+            continue
+        }
+        if state.finished != 0 {
+            if b == '\r' || b == '\n' { state.reset() }
+            continue
+        }
+        if b == 127 || b == 8 {
+            let _ = state.backspace(key_ms)
+            continue
+        }
+        if b >= ' ' && b <= '~' {
+            let _ = state.type_char(b, key_ms)
+        }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Tty, std.sys.Clock } {
+    if !std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1) {
+        std.sys.Stdio.eprintln("typer: run in an interactive terminal, or open index.html in a browser")
+        return 1
+    }
+    try {
+        run_cli()?
+        0
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("typer: terminal I/O error")
+            1
+        },
+    }
+}

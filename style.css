@@ -173,11 +173,11 @@ button { color: inherit; font: inherit; }
 .word { white-space: nowrap; }
 .letter.correct { color: var(--ink); }
 .letter.incorrect { color: var(--error); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.letter.current { color: var(--page); background: var(--ink); }
+.letter.current { color: var(--page); background: var(--error); }
 .typing-box:not(.is-focused) .letter.current {
-  color: var(--ink);
+  color: var(--error);
   background: transparent;
-  outline: 1px solid var(--ink);
+  outline: 1px solid var(--error);
   outline-offset: -1px;
 }
 :root[data-highlight-mistakes="false"] .letter.incorrect { color: var(--muted); text-decoration: none; }
