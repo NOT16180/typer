@@ -227,6 +227,9 @@ kbd { border: 1px solid var(--line); padding: 1px 5px; color: var(--ink); font: 
   text-align: center;
 }
 .result-eyebrow { margin: 0 0 4px; color: var(--muted); font-size: .72rem; }
+.result-best { margin-left: 8px; }
+.result-best::before { content: "·"; margin-right: 8px; color: var(--muted); }
+.result-best.is-new { color: var(--error); }
 .stats { display: flex; justify-content: center; gap: clamp(22px, 7vw, 58px); margin: 18px 0; }
 .stat { display: grid; gap: 4px; }
 .stat strong { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }

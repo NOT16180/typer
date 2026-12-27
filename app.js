@@ -10,10 +10,12 @@ const chillLabel = document.querySelector('#chill-label');
 const wordCountNode = document.querySelector('#word-count');
 const resultPanel = document.querySelector('#result-panel');
 const resultEyebrow = document.querySelector('#result-eyebrow');
+const resultBest = document.querySelector('#result-best');
 const statWpm = document.querySelector('#stat-wpm');
 const statAccuracy = document.querySelector('#stat-accuracy');
 const statErrors = document.querySelector('#stat-errors');
 const restartButton = document.querySelector('#restart-button');
+const copyResultButton = document.querySelector('#copy-result-button');
 const footRestartButton = document.querySelector('#foot-restart');
 const modeButtons = document.querySelectorAll('.mode-button');
 const themeButton = document.querySelector('.theme-button');
@@ -28,6 +30,7 @@ const coffeeLink = document.querySelector('#coffee-link');
 
 const TRAINING_DURATIONS = [15, 30, 60, 120];
 const SETTINGS_KEY = 'typer-display-settings';
+const BEST_WPM_KEY = 'typer-best-wpm';
 const THEME_KEY = 'typer-theme';
 const COFFEE_URL = 'https://ko-fi.com/not1618033';
 
@@ -35,8 +38,9 @@ const MODE_TRAINING = 0;
 const MODE_CHILL = 1;
 const LETTER_CORRECT = 1;
 const LETTER_INCORRECT = 2;
-const SUMMARY_LEN = 17;
+const SUMMARY_LEN = 19;
 const MAX_DECK_BYTES = 256;
+const MAX_SHARE_BYTES = 128;
 const WORD_RANGE_U16S = 40;
 
 const decoder = new TextDecoder();
@@ -53,6 +57,29 @@ try {
   }
 } catch {
   // Use defaults when local storage is unavailable or malformed.
+}
+
+const bestWpms = { 15: 0, 30: 0, 60: 0, 120: 0 };
+try {
+  const raw = JSON.parse(localStorage.getItem(BEST_WPM_KEY) || '{}');
+  if (raw && typeof raw === 'object') {
+    for (const d of TRAINING_DURATIONS) {
+      const val = Number(raw[d]);
+      if (Number.isInteger(val) && val > 0 && val <= 500) {
+        bestWpms[d] = val;
+      }
+    }
+  }
+} catch {
+  // Start with empty local records when local storage is unavailable.
+}
+
+function saveBestWpms() {
+  try {
+    localStorage.setItem(BEST_WPM_KEY, JSON.stringify(bestWpms));
+  } catch {
+    // Personal best still applies for this session without local storage.
+  }
 }
 
 function getInitialTheme() {
@@ -128,6 +155,7 @@ let deckPtr = 0;
 let statesPtr = 0;
 let rangesPtr = 0;
 let summaryPtr = 0;
+let sharePtr = 0;
 
 let renderedDeckRev = 0;
 let letterNodes = [];
@@ -135,6 +163,7 @@ let wordNodes = [];
 let activeWordIndex = -1;
 let wasFinished = false;
 let ticker = null;
+let copyFeedbackTimer = null;
 let isComposing = false;
 
 function readSummary() {
@@ -158,6 +187,8 @@ function readSummary() {
     optTimer: s[14] !== 0,
     optMistakes: s[15] !== 0,
     durationSec: s[16],
+    bestWpm: s[17],
+    isNewBest: s[18] !== 0,
   };
 }
 
@@ -279,6 +310,23 @@ function render(refocusOnReset = false) {
       statAccuracy.textContent = `${summary.accuracy}%`;
       statErrors.textContent = String(summary.mistakes);
       resultEyebrow.textContent = `${summary.sessionDuration} seconds`;
+
+      if (summary.isNewBest) {
+        bestWpms[summary.sessionDuration] = summary.bestWpm;
+        saveBestWpms();
+        resultBest.textContent = 'new best';
+        resultBest.classList.add('is-new');
+        resultBest.hidden = false;
+      } else if (summary.bestWpm > 0) {
+        resultBest.textContent = `best ${summary.bestWpm} wpm`;
+        resultBest.classList.remove('is-new');
+        resultBest.hidden = false;
+      } else {
+        resultBest.hidden = true;
+        resultBest.classList.remove('is-new');
+      }
+
+      resetCopyLabel();
       restartButton.focus({ preventScroll: true });
       wasFinished = true;
     }
@@ -346,6 +394,7 @@ function saveDisplayOptions() {
 function resetSession() {
   if (!wasm) return;
   stopTicker();
+  resetCopyLabel();
   isComposing = false;
   capture.value = '';
   wasm.typer_reset(statePtr);
@@ -470,7 +519,55 @@ capture.addEventListener('input', () => {
   typeCharacters(value);
 });
 
+function resetCopyLabel() {
+  if (copyFeedbackTimer !== null) {
+    window.clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = null;
+  }
+  copyResultButton.textContent = 'copy result';
+}
+
+async function copyResultText() {
+  if (!wasm) return;
+  const len = wasm.typer_format_share_text(statePtr, sharePtr, MAX_SHARE_BYTES) >>> 0;
+  const text = decoder.decode(new Uint8Array(wasm.memory.buffer, sharePtr, len));
+  if (!text) return;
+
+  let copied = false;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      // Fall back to execCommand below when Clipboard API is unavailable.
+    }
+  }
+  if (!copied) {
+    const temp = document.createElement('textarea');
+    temp.value = text;
+    temp.setAttribute('readonly', '');
+    temp.style.position = 'fixed';
+    temp.style.opacity = '0';
+    document.body.append(temp);
+    temp.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+    temp.remove();
+  }
+
+  resetCopyLabel();
+  copyResultButton.textContent = copied ? 'copied' : 'copy failed';
+  copyFeedbackTimer = window.setTimeout(() => {
+    copyFeedbackTimer = null;
+    copyResultButton.textContent = 'copy result';
+  }, 1600);
+}
+
 restartButton.addEventListener('click', resetSession);
+copyResultButton.addEventListener('click', () => { void copyResultText(); });
 footRestartButton.addEventListener('click', resetSession);
 
 applyTheme(getInitialTheme(), false);
@@ -484,6 +581,7 @@ loadBloodWasm()
     statesPtr = wasm.blood_alloc(MAX_DECK_BYTES, 16) >>> 0;
     rangesPtr = wasm.blood_alloc(WORD_RANGE_U16S * 2, 16) >>> 0;
     summaryPtr = wasm.blood_alloc(SUMMARY_LEN * 4, 16) >>> 0;
+    sharePtr = wasm.blood_alloc(MAX_SHARE_BYTES, 16) >>> 0;
 
     wasm.typer_init(
       statePtr,
@@ -492,6 +590,13 @@ loadBloodWasm()
       displayOptions.timer ? 1 : 0,
       displayOptions.mistakes ? 1 : 0,
       displayOptions.duration,
+    );
+    wasm.typer_set_best_wpms(
+      statePtr,
+      bestWpms[15],
+      bestWpms[30],
+      bestWpms[60],
+      bestWpms[120],
     );
     render(true);
   })

@@ -67,7 +67,7 @@
         </div>
 
         <section class="result-panel" id="result-panel" aria-live="polite" hidden>
-          <p class="result-eyebrow" id="result-eyebrow">session complete</p>
+          <p class="result-eyebrow"><span id="result-eyebrow">session complete</span><span class="result-best" id="result-best" hidden></span></p>
           <div class="stats" id="stats">
             <div class="stat"><strong id="stat-wpm">0</strong><span>words / min</span></div>
             <div class="stat"><strong id="stat-accuracy">100%</strong><span>accuracy</span></div>
@@ -75,6 +75,7 @@
           </div>
           <div class="result-actions">
             <button class="text-button" id="restart-button" type="button">restart</button>
+            <button class="text-button" id="copy-result-button" type="button">copy result</button>
           </div>
         </section>
       </main>

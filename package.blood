@@ -6,6 +6,7 @@ Package {
         symbols: [
             "typer_state_size",
             "typer_init",
+            "typer_set_best_wpms",
             "typer_reset",
             "typer_set_mode",
             "typer_set_options",
@@ -16,6 +17,7 @@ Package {
             "typer_copy_letter_states",
             "typer_copy_word_ranges",
             "typer_write_summary",
+            "typer_format_share_text",
         ]
     }
 }

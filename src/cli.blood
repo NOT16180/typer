@@ -21,7 +21,16 @@ priv fn render_cli(s: TyperState) -> std.bytes.Bytes {
     if s.finished != 0 {
         out.push_str("  \x1b[2m")
         out.push_u64(s.session_duration.to_u64())
-        out.push_str(" seconds\x1b[0m\r\n\r\n")
+        out.push_str(" seconds")
+        if s.is_new_best != 0 {
+            out.push_str("  \x1b[0;31mnew best\x1b[0m\r\n\r\n")
+        } else if s.current_best_wpm() > 0 {
+            out.push_str("  ·  best ")
+            out.push_u64(s.current_best_wpm().to_u64())
+            out.push_str(" wpm\x1b[0m\r\n\r\n")
+        } else {
+            out.push_str("\x1b[0m\r\n\r\n")
+        }
         out.push_str("  \x1b[1m")
         out.push_u64(s.wpm().to_u64())
         out.push_str("\x1b[0m words/min   \x1b[1m")

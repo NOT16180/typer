@@ -3,7 +3,8 @@ namespace typer
 pub const WORDS_PER_ROUND: u32 = 20
 pub const WORD_POOL_LEN: u64 = 462
 pub const MAX_DECK_BYTES: u64 = 256
-pub const SUMMARY_WORDS: u64 = 17
+pub const MAX_SHARE_BYTES: u64 = 128
+pub const SUMMARY_WORDS: u64 = 19
 
 pub const MODE_TRAINING: u32 = 0
 pub const MODE_CHILL: u32 = 1
@@ -40,6 +41,8 @@ pub struct TyperState {
     pub opt_word_count: u32
     pub opt_timer: u32
     pub opt_mistakes: u32
+    pub is_new_best: u32
+    pub best_wpm: [u32; 4]
     pub deck_bytes: [u8; 256]
     pub letter_states: [u8; 256]
     pub word_starts: [u16; 20]
@@ -68,6 +71,8 @@ pub fn TyperState.empty() -> TyperState {
         opt_word_count: 1,
         opt_timer: 1,
         opt_mistakes: 1,
+        is_new_best: 0,
+        best_wpm: [0; 4],
         deck_bytes: [0; 256],
         letter_states: [0; 256],
         word_starts: [0; 20],
@@ -81,6 +86,20 @@ priv fn sanitize_duration(duration_sec: u32) -> u32 {
     } else {
         60
     }
+}
+
+priv fn duration_slot(duration_sec: u32) -> u64 {
+    match duration_sec {
+        15 => 0,
+        30 => 1,
+        60 => 2,
+        120 => 3,
+        _ => 2,
+    }
+}
+
+priv fn sanitize_best(v: u32) -> u32 {
+    if v > 500 { 500 } else { v }
 }
 
 @overflow(wrap)
@@ -202,6 +221,23 @@ pub fn TyperState.init(
     s.reset()
 }
 
+pub fn TyperState.set_best_wpms(
+    mut s: TyperState,
+    b15: u32,
+    b30: u32,
+    b60: u32,
+    b120: u32,
+) {
+    s.best_wpm[0] = sanitize_best(b15)
+    s.best_wpm[1] = sanitize_best(b30)
+    s.best_wpm[2] = sanitize_best(b60)
+    s.best_wpm[3] = sanitize_best(b120)
+}
+
+pub fn TyperState.current_best_wpm(s: TyperState) -> u32 {
+    s.best_wpm[duration_slot(s.session_duration)]
+}
+
 pub fn TyperState.reset(mut s: TyperState) {
     s.session_duration = s.duration_sec
     s.seconds_left = s.session_duration
@@ -213,6 +249,7 @@ pub fn TyperState.reset(mut s: TyperState) {
     s.correct = 0
     s.mistakes = 0
     s.typed_count = 0
+    s.is_new_best = 0
     deal_deck(mut s)
 }
 
@@ -249,6 +286,14 @@ pub fn TyperState.finish(mut s: TyperState, now_ms: u64) {
     s.finished_ms = now_ms
     if s.mode == MODE_TRAINING {
         s.seconds_left = 0
+        let score = s.wpm()
+        let slot = duration_slot(s.session_duration)
+        if score > 0 && score > s.best_wpm[slot] {
+            s.best_wpm[slot] = score
+            s.is_new_best = 1
+        } else {
+            s.is_new_best = 0
+        }
     }
 }
 
@@ -410,7 +455,65 @@ pub fn TyperState.write_summary(s: TyperState, mut out: [u32]) -> u32 {
     out[14] = s.opt_timer
     out[15] = s.opt_mistakes
     out[16] = s.duration_sec
+    out[17] = s.current_best_wpm()
+    out[18] = s.is_new_best
     SUMMARY_WORDS.to_u32()
+}
+
+priv fn push_buf_bytes(mut out: [u8], pos: u64, src: str) -> u64 {
+    let p = pos
+    let n = src.len()
+    for i in 0..n {
+        if p < out.len() {
+            out[p] = src.byte(i)
+            p += 1
+        }
+    }
+    p
+}
+
+priv fn push_buf_u32(mut out: [u8], pos: u64, v: u32) -> u64 {
+    let digits: [u8; 10] = [0; 10]
+    let count: u64 = 0
+    let cur = v
+    if cur == 0 {
+        digits[0] = '0'
+        count = 1
+    } else {
+        while cur > 0 {
+            let zero: u32 = '0'
+            digits[count] = (zero + (cur % 10)).to_u8()
+            cur = cur / 10
+            count += 1
+        }
+    }
+    let p = pos
+    let k = count
+    while k > 0 {
+        k -= 1
+        if p < out.len() {
+            out[p] = digits[k]
+            p += 1
+        }
+    }
+    p
+}
+
+/// Format a minimal plain-text shareable score string directly into `out`:
+/// e.g. `typer · 78 wpm · 98% · 60s` (or with ` · new best` when beaten).
+pub fn TyperState.format_share_text(s: TyperState, mut out: [u8]) -> u32 {
+    let pos: u64 = 0
+    pos = push_buf_bytes(mut out, pos, "typer · ")
+    pos = push_buf_u32(mut out, pos, s.wpm())
+    pos = push_buf_bytes(mut out, pos, " wpm · ")
+    pos = push_buf_u32(mut out, pos, s.accuracy())
+    pos = push_buf_bytes(mut out, pos, "% · ")
+    pos = push_buf_u32(mut out, pos, s.session_duration)
+    pos = push_buf_bytes(mut out, pos, "s")
+    if s.is_new_best != 0 {
+        pos = push_buf_bytes(mut out, pos, " · new best")
+    }
+    pos.to_u32()
 }
 
 test "word pool has 462 valid words" {
@@ -491,4 +594,52 @@ test "chill mode has no timer and options update duration before start" {
     assert s.started == 0
     assert s.tick(999_999) == RESULT_NONE
     assert s.finished == 0
+}
+
+test "personal best tracks per duration and formats shareable score" {
+    let s = TyperState.empty()
+    s.init(123, 1, 1, 1, 15)
+    s.set_best_wpms(20, 0, 75, 0)
+    assert s.current_best_wpm() == 20
+    assert s.is_new_best == 0
+
+    // Type 50 correct chars in 15s => 40 WPM (beats 20 WPM best for 15s)
+    let typed: u64 = 0
+    while typed < 50 {
+        let ch = s.deck_bytes[s.cursor.to_u64()]
+        assert s.type_char(ch, 1_000 + typed * 100) == RESULT_UPDATED
+        typed += 1
+    }
+    assert s.tick(16_000) == RESULT_FINISHED
+    assert s.wpm() == 40
+    assert s.is_new_best == 1
+    assert s.current_best_wpm() == 40
+    // 60s best remains untouched
+    assert s.best_wpm[2] == 75
+
+    let share_buf: [u8; 128] = [0; 128]
+    let share_len = s.format_share_text(mut share_buf)
+    let share_str = std.text.from_utf8_slice(share_buf[0..share_len.to_u64()])?
+    assert share_str == "typer · 40 wpm · 100% · 15s · new best"
+
+    // Reset preserves best_wpm and clears is_new_best
+    s.reset()
+    assert s.current_best_wpm() == 40
+    assert s.is_new_best == 0
+
+    // Slower run (25 correct chars in 15s => 20 WPM) does not beat 40 WPM
+    let typed2: u64 = 0
+    while typed2 < 25 {
+        let ch = s.deck_bytes[s.cursor.to_u64()]
+        assert s.type_char(ch, 20_000 + typed2 * 100) == RESULT_UPDATED
+        typed2 += 1
+    }
+    assert s.tick(35_000) == RESULT_FINISHED
+    assert s.wpm() == 20
+    assert s.is_new_best == 0
+    assert s.current_best_wpm() == 40
+
+    let share_len2 = s.format_share_text(mut share_buf)
+    let share_str2 = std.text.from_utf8_slice(share_buf[0..share_len2.to_u64()])?
+    assert share_str2 == "typer · 20 wpm · 100% · 15s"
 }

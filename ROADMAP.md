@@ -6,7 +6,6 @@ Rule: ship **1 focused, high-impact improvement per week**, fully verified (`blo
 
 ## Backlog
 
-- [ ] **Shareable score + personal best**: store local best WPM per duration in `localStorage`, show a subtle `new best` indicator on the result screen, and add a clean 1-click `copy result` button (minimal plain text, e.g. `typer · 78 wpm · 98% · 60s`).
 - [ ] **Open Graph & SEO polish**: add canonical URL, Open Graph + Twitter card meta tags, and a matching crisp 1200×630 monochrome `og-typer.png`/`jpg` card (same `#212121` Inconsolata art direction) so shared links look sharp.
 - [ ] **Live subtle WPM / session summary**: add an optional `live wpm` toggle in settings (off by default to keep the calm vibe) and track per-second WPM samples in Blood for a minimal monochrome SVG sparkline on the result panel.
 - [ ] **Language & word-set selector (EN / FR / punctuation)**: add a compact word-set option in settings (`english`, `french`, `punctuation`) compiled directly into Blood so non-English and advanced typists stay engaged.
@@ -16,4 +15,5 @@ Rule: ship **1 focused, high-impact improvement per week**, fully verified (`blo
 
 ## Completed
 
+- [x] **Shareable score + personal best**: per-duration personal best WPM tracked in Blood (`localStorage`-persisted), subtle `new best` / `best X wpm` eyebrow indicator, and 1-click `copy result` button (`typer · 78 wpm · 98% · 60s`).
 - [x] Rewrite core typing engine in Blood (`src/engine.blood`, `src/wasm.blood`, `src/cli.blood`) compiled to 11 KB `typer.wasm`, with red block cursor.

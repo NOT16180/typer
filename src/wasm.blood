@@ -17,6 +17,17 @@ pub fn typer_init(
     s.init(seed, opt_word_count, opt_timer, opt_mistakes, duration_sec)
 }
 
+@export("typer_set_best_wpms")
+pub fn typer_set_best_wpms(
+    mut s: TyperState,
+    b15: u32,
+    b30: u32,
+    b60: u32,
+    b120: u32,
+) {
+    s.set_best_wpms(b15, b30, b60, b120)
+}
+
 @export("typer_reset")
 pub fn typer_reset(mut s: TyperState) {
     s.reset()
@@ -72,4 +83,9 @@ pub fn typer_copy_word_ranges(s: TyperState, mut out: [u16]) -> u32 {
 @export("typer_write_summary")
 pub fn typer_write_summary(s: TyperState, mut out: [u32]) -> u32 {
     s.write_summary(mut out)
+}
+
+@export("typer_format_share_text")
+pub fn typer_format_share_text(s: TyperState, mut out: [u8]) -> u32 {
+    s.format_share_text(mut out)
 }
