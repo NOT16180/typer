@@ -1,28 +1,23 @@
 # typer
 
-Minimal typing practice app powered by **Blood** (WebAssembly in the browser + native terminal mode).
+Minimal typing practice app in **zero-dependency Vanilla JavaScript (ES Modules)** — runs natively in the browser with no build step, plus a terminal mode sharing the same engine.
 
 ## Architecture
 
-- `src/engine.blood` — Core engine in pure Blood (462-word pool, Fisher-Yates shuffle, training/chill modes, countdown timer, backspace, WPM & accuracy, unit tests).
-- `src/wasm.blood` — Zero-allocation `@export` C-ABI boundary compiled to `typer.wasm` (`wasm32-unknown-unknown`).
-- `src/cli.blood` — Native interactive terminal mode (`blood run`) sharing the same Blood engine.
-- `index.html`, `style.css`, `app.js` — Minimal browser shell loading `./typer.wasm`.
+- `src/engine.js` — Pure, DOM-free typing engine (462-word pool, Fisher-Yates shuffle, training/chill modes, countdown timer, backspace, WPM & accuracy, per-duration personal bests, shareable score).
+- `src/engine.test.js` — Unit tests using Node's built-in `node:test`.
+- `src/cli.js` — Interactive terminal mode (`node src/cli.js [15|30|60|120]`) sharing `src/engine.js`.
+- `index.html`, `style.css`, `app.js` — Minimal browser shell importing `./src/engine.js` directly.
 
 ## Commands
 
 ```sh
-# Type-check, lint, and run unit tests
-blood check
-blood lint
-blood test
+# Run unit tests
+node --test
 
-# Rebuild typer.wasm for the web app
-blood build typer --target wasm32-unknown-unknown --emit cdylib --opt z -o typer.wasm
+# Run the terminal version
+node src/cli.js
 
-# Run the terminal version directly
-blood run
-
-# Preview the web app locally (WASM requires HTTP, not file://)
+# Preview the web app locally
 python3 -m http.server 8000
 ```
