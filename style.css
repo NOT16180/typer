@@ -114,7 +114,7 @@ button { color: inherit; font: inherit; }
   gap: 11px;
   width: min(256px, calc(100vw - 32px));
   padding: 14px;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink);
 }
@@ -154,7 +154,7 @@ button { color: inherit; font: inherit; }
   margin-inline: auto;
   padding: clamp(16px, 2.4vw, 24px);
   overflow: hidden;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--line);
   background: var(--panel);
   cursor: text;
   transition: border-color 140ms ease, background-color 160ms ease;
@@ -222,7 +222,7 @@ kbd { border: 1px solid var(--line); padding: 1px 5px; color: var(--ink); font: 
   min-height: 160px;
   margin-inline: auto;
   padding: 16px;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--line);
   background: var(--panel);
   text-align: center;
 }
